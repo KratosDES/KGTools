@@ -44,7 +44,7 @@ function makeWorld({ sound = true, volume = 0.5 } = {}) {
   }
   const GA = {
     ATTACK_SOUND: m ? m[1] : 'data:audio/mpeg;base64,AAAA',
-    ATTACK_SOUND_MIN_MS: Number((source.match(/GA\.ATTACK_SOUND_MIN_MS\s*=\s*(\d+)/) || [])[1]),
+    ATTACK_SOUND_REPEATS: Number((source.match(/GA\.ATTACK_SOUND_REPEATS\s*=\s*(\d+)/) || [])[1]),
     storage: { getSettings: () => ({ soundEnabled: sound, visualEnabled: true, browserEnabled: false, volume }) },
     ui: { showMuteIndicator: (v) => log.mute.push(v) },
   };
@@ -91,19 +91,23 @@ function makeWorld({ sound = true, volume = 0.5 } = {}) {
   check('the next attack plays again from the start', w.log.plays.length === 2 && w.log.audios.length === 1);
 }
 
-// 2b) The sound repeats until it has covered at least 3 seconds (the clip lasts 2.16 s: two passes).
+// 2b) The sound plays three times in a row (the clip lasts 2.16 s: about 6.5 s in total).
 {
   const w = makeWorld();
   w.n.fire({ label: 'x', sound: 'attack' });
   const a = w.log.audios[0];
   w.clock.now += 2160;
   a.onended();
-  check('after the first pass (2.2 s) it plays again', w.log.plays.length === 2);
+  check('after the first pass it plays a second time', w.log.plays.length === 2);
   check('the repeat starts from the beginning', a.currentTime === 0);
   check('still sounding during the second pass', w.n.isSounding() === true);
   w.clock.now += 2160;
   a.onended();
-  check('after 3 s or more it stops repeating', w.log.plays.length === 2);
+  check('after the second pass it plays a third time', w.log.plays.length === 3);
+  w.clock.now += 2160;
+  a.onended();
+  check('after the third pass it stops repeating', w.log.plays.length === 3);
+  check('no longer sounding after three passes', w.n.isSounding() === false);
 }
 {
   const w = makeWorld();
@@ -117,11 +121,17 @@ function makeWorld({ sound = true, volume = 0.5 } = {}) {
 {
   const w = makeWorld();
   w.n.fire({ label: 'x', sound: 'attack' });
-  w.clock.now += 4400;
-  check('no longer sounding after the whole loop', w.n.isSounding() === false);
+  w.clock.now += 2160;
+  w.log.audios[0].onended();
+  w.n.fire({ label: 'x', sound: 'attack' });
+  check('a new attack restarts the count of passes', w.log.plays.length === 3);
+  w.clock.now += 2160;
+  w.log.audios[0].onended();
+  w.clock.now += 2160;
+  w.log.audios[0].onended();
+  check('the restarted alarm also plays three passes', w.log.plays.length === 5);
 }
-
-check('minimum duration is at least 3 seconds', Number((source.match(/GA\.ATTACK_SOUND_MIN_MS\s*=\s*(\d+)/) || [])[1]) >= 3000);
+check('repeats setting is 3', Number((source.match(/GA\.ATTACK_SOUND_REPEATS\s*=\s*(\d+)/) || [])[1]) === 3);
 
 // 3) The attack alarm asks for that sound.
 check('attack alarm raises alerts with sound: attack', /type:\s*'attack',\s*icon:\s*'⚔️',\s*sound:\s*'attack'/.test(source));

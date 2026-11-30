@@ -11,7 +11,7 @@
   - Sonido tras recargar la página y botón «Limpiar historial» (GA-008).
   - Ventana de consentimiento europeo (GA-007).
   - Alarma de ataque entrante: suena al subir el contador y se detiene en cero; la consulta propia al servidor solo corre sin GRCRT (GA-005, 0.3.4c). Ataques dentro de 5 s suenan una sola vez; el resto solo actualiza el aviso.
-  - Sonido propio de la alarma de ataque entrante, repetido hasta durar al menos 3 s (0.3.4d y 0.3.4e). Si no suena, revisar la consola: el juego podría bloquear audio incrustado (`data:`); la alternativa es alojar el mp3 en un enlace.
+  - Sonido propio de la alarma de ataque entrante, repetido 3 veces seguidas (0.3.4d, 0.3.4e y 0.3.4f). Si no suena, revisar la consola: el juego podría bloquear audio incrustado (`data:`); la alternativa es alojar el mp3 en un enlace.
   - Panel arrastrable desde la cabecera, con la posición recordada (GA-012 y GA-013, 0.3.4b).
 - [ ] **Etiqueta «(retorno)» en transportes.** Depende de la clase `returning` del icono de la lista de comercio. Falta confirmar con filas reales qué significa en un transporte entre ciudades propias.
 - [ ] **Retornos de tropas entre vistas.** La vista premium los llama `return_own_units` y la normal los ve como apoyo o ataque con `returning`, así que registrar el mismo retorno desde ambas vistas aún lo duplica.
