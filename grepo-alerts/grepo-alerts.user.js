@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GrepoAlerts (Beta) — Alertas para Grepolis
 // @namespace    grepo-alerts-beta
-// @version      0.3.4f
+// @version      0.3.4g
 // @description  Alertas de movimientos, construcciones y eventos personalizados. Sin automatización.
 // @author       KratosDES
 // @license      GPL-3.0-or-later
@@ -80,7 +80,7 @@
   // CONFIG
   // ════════════════════════════════════════════════════════════════
   GA.CHANNEL        = CHANNEL;
-  GA.VERSION        = '0.3.4f';
+  GA.VERSION        = '0.3.4g';
   GA.VERSION_LABEL  = GA.VERSION + (CHANNEL === 'beta' ? ' (Beta)' : '');   // lo que se muestra; el payload y @version llevan solo el número
   GA.STORAGE_PREFIX = 'grepo_alerts';
   GA.POLL_INTERVAL  = 500;    // ms — intervalo de polling para init
@@ -1369,22 +1369,25 @@
 
         /* Bell tooltip */
         .ga_bell_tip {
-          position: absolute;
-          bottom: 125%;
-          left: 50%;
-          transform: translateX(-50%);
+          position: fixed;
+          transform: translate(-50%, calc(-100% - 6px));
           background: var(--ga-bg3);
           border: 1px solid var(--ga-border);
           color: var(--ga-text);
-          padding: 3px 8px;
+          padding: 4px 10px;
           border-radius: 4px;
-          font-size: 11px;
+          font-family: "Trebuchet MS", Tahoma, sans-serif;
+          font-size: 12px;
           white-space: nowrap;
           pointer-events: none;
-          z-index: 999999;
+          z-index: 1000000;
+          box-shadow: 0 2px 8px rgba(0,0,0,.6);
           opacity: 0;
           animation: ga_fadein .2s .1s forwards, ga_fadeout .2s 2.3s forwards;
         }
+        .ga_bell_tip.ga_tip_below { transform: translate(-50%, 6px); }
+        .ga_bell_tip.ga_tip_info  { border-color: var(--ga-gold-lt); color: var(--ga-gold-lt); }
+        .ga_bell_tip.ga_tip_error { background: var(--ga-red); border-color: var(--ga-red); color: #fff; }
         @keyframes ga_fadein  { to { opacity: 1; } }
         @keyframes ga_fadeout { to { opacity: 0; } }
 
@@ -2466,15 +2469,21 @@
       this._render();
     },
 
+    // El aviso se dibuja en el body, fijo y colocado con el rectángulo de la campana: dentro de las listas
+    // desplegables de la barra (comercio, movimientos) el contenido se recorta y un aviso hijo de la campana no se ve.
     _bellTip(bell, msg, type) {
-      // Eliminar tooltip previo si existe
-      bell.querySelector('.ga_bell_tip')?.remove();
+      document.querySelectorAll('.ga_bell_tip').forEach(t => t.remove());
+      const r   = bell.getBoundingClientRect();
       const tip = document.createElement('span');
       tip.className = 'ga_bell_tip';
       tip.textContent = msg;
-      if (type === 'error') tip.style.background = 'var(--ga-red)';
-      if (type === 'info')  tip.style.background = 'var(--ga-border)';
-      bell.appendChild(tip);
+      tip.classList.add(type === 'error' ? 'ga_tip_error' : type === 'info' ? 'ga_tip_info' : 'ga_tip_ok');
+      const x     = r.left + r.width / 2;
+      const below = r.top < 40;   // sin sitio arriba: va debajo de la campana
+      if (below) tip.classList.add('ga_tip_below');
+      tip.style.left = Math.max(80, Math.min(x, window.innerWidth - 80)) + 'px';
+      tip.style.top  = (below ? r.bottom : r.top) + 'px';
+      document.body.appendChild(tip);
       setTimeout(() => tip.remove(), 2600);
     },
 

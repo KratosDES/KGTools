@@ -49,6 +49,7 @@ node test/cross-view-dedup-harness.js
 node test/panel-drag-harness.js
 node test/attack-alarm-harness.js
 node test/attack-sound-harness.js
+node test/bell-tip-harness.js
 ```
 
 ## Licencia
