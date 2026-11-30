@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GrepoAlerts (Beta) — Alertas para Grepolis
 // @namespace    grepo-alerts-beta
-// @version      0.3.4a
+// @version      0.3.5a
 // @description  Alertas de movimientos, construcciones y eventos personalizados. Sin automatización.
 // @author       KratosDES
 // @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%232b1d10%27%2F%3E%3Cpath%20d%3D%27M32%2012c-9%200-15%207-15%2016v8l-5%208h40l-5-8v-8c0-9-6-16-15-16z%27%20fill%3D%27%23f0b429%27%2F%3E%3Ccircle%20cx%3D%2732%27%20cy%3D%2752%27%20r%3D%275%27%20fill%3D%27%23f0b429%27%2F%3E%3Ccircle%20cx%3D%2748%27%20cy%3D%2716%27%20r%3D%279%27%20fill%3D%27%23e5533d%27%2F%3E%3C%2Fsvg%3E
@@ -79,7 +79,7 @@
   // CONFIG
   // ════════════════════════════════════════════════════════════════
   GA.CHANNEL        = CHANNEL;
-  GA.VERSION        = '0.3.4a';
+  GA.VERSION        = '0.3.5a';
   GA.VERSION_LABEL  = GA.VERSION + (CHANNEL === 'beta' ? ' (Beta)' : '');   // lo que se muestra; el payload y @version llevan solo el número
   GA.STORAGE_PREFIX = 'grepo_alerts';
   GA.POLL_INTERVAL  = 500;    // ms — intervalo de polling para init
@@ -1356,7 +1356,7 @@
           position: fixed;
           bottom: 132px;
           left: 14px;
-          z-index: 99998;
+          z-index: 900;
           width: 320px;
           max-height: 460px;
           background: linear-gradient(180deg, var(--ga-bg3) 0%, var(--ga-bg) 100%);
@@ -1380,6 +1380,8 @@
           align-items: center;
           justify-content: space-between;
           flex-shrink: 0;
+          cursor: move;
+          user-select: none;
         }
         .ga_ph_title {
           font-size: 13px;
@@ -1780,6 +1782,7 @@
       `;
 
       p.querySelector('#ga_close').onclick = () => this.closePanel();
+      p.addEventListener('mousedown', (e) => this._onDragStart(e));
 
       p.querySelectorAll('.ga_tab').forEach(tab => {
         tab.onclick = () => this._switchTab(tab.dataset.tab);
@@ -1809,6 +1812,12 @@
     //   para que el fondo de la ventana nunca quede fuera del viewport.
     // - FAB flotante (fallback): posición original abajo-izquierda.
     _positionPanel(p) {
+      const saved = this._savedPos();
+      if (saved) {
+        const at = this._placePanel(p, saved);
+        p.style.maxHeight = (window.innerHeight - at.top - 12) + 'px';
+        return;
+      }
       const fab = this._fab;
       if (!fab || !fab.classList.contains('ga_fab_docked')) {
         p.style.top = '';
@@ -1830,6 +1839,50 @@
       p.style.top       = top + 'px';
       p.style.left      = left + 'px';
       p.style.maxHeight = (window.innerHeight - top - 12) + 'px';
+    },
+
+    POS_KEY: 'grepo_alerts_panel_pos',
+
+    // Posición guardada por el usuario, o null si no hay o está ilegible.
+    _savedPos() {
+      try {
+        const pos = JSON.parse(localStorage.getItem(this.POS_KEY) || 'null');
+        return pos && Number.isFinite(pos.left) && Number.isFinite(pos.top) ? pos : null;
+      } catch (e) { return null; }
+    },
+
+    // Coloca el panel en {left, top} sin dejar que la cabecera salga de la pantalla.
+    _placePanel(p, pos) {
+      const left = Math.max(0, Math.min(pos.left, window.innerWidth - 80));
+      const top  = Math.max(0, Math.min(pos.top,  window.innerHeight - 40));
+      p.style.left   = left + 'px';
+      p.style.top    = top + 'px';
+      p.style.bottom = 'auto';
+      return { left, top };
+    },
+
+    // Arrastre desde la cabecera (no desde el botón ✕). La posición se recuerda entre sesiones.
+    _onDragStart(e) {
+      if (e.button !== 0 || !e.target.closest('.ga_ph') || e.target.closest('.ga_ph_btn')) return;
+      const p = document.getElementById('ga_panel');
+      if (!p) return;
+      e.preventDefault();
+      const box = p.getBoundingClientRect();
+      const dx = e.clientX - box.left;
+      const dy = e.clientY - box.top;
+      let last = null;
+      const move = (ev) => {
+        last = this._placePanel(p, { left: ev.clientX - dx, top: ev.clientY - dy });
+        p.style.maxHeight = (window.innerHeight - last.top - 12) + 'px';
+      };
+      const stop = () => {
+        document.removeEventListener('mousemove', move);
+        document.removeEventListener('mouseup', stop);
+        if (!last) return;
+        try { localStorage.setItem(this.POS_KEY, JSON.stringify(last)); } catch (err) { /* sin espacio: no se recuerda */ }
+      };
+      document.addEventListener('mousemove', move);
+      document.addEventListener('mouseup', stop);
     },
 
     // Cierra el panel explícitamente (botón ✕), sin importar el estado del toggle.

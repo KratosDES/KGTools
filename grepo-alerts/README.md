@@ -20,6 +20,7 @@ Instala **un solo canal**. Si están los dos, el segundo en cargar se detiene y 
 - **Alertas personalizadas** por cuenta regresiva o por hora exacta. La hora exacta se interpreta en la zona horaria del juego, no en la de tu navegador.
 - **Aviso al cumplirse:** alarma sonora, aviso visual y, si lo activas, notificación del navegador. Por defecto avisa 3 segundos antes; el margen se cambia en la configuración.
 - **Silenciar:** el botón 🔇 del botón flotante corta solo la alarma que está sonando; las siguientes sonarán normalmente. El interruptor «Sonido» de la configuración desactiva el sonido de forma permanente.
+- **Panel movible:** arrastra el panel desde su cabecera; la posición se recuerda entre sesiones.
 - **Historial:** el botón «Limpiar historial» elimina solo las alertas que ya avisaron.
 
 ## Estadísticas anónimas
@@ -44,4 +45,5 @@ node test/trade-row-harness.js
 node test/trade-resources-harness.js
 node test/movement-icon-harness.js
 node test/cross-view-dedup-harness.js
+node test/panel-drag-harness.js
 ```

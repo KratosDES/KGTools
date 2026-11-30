@@ -10,6 +10,7 @@
   - Nombres Ataque, Espionaje y Conquista; recurso «plata» en los transportes.
   - Sonido tras recargar la página y botón «Limpiar historial» (GA-008).
   - Ventana de consentimiento europeo (GA-007).
+  - Panel arrastrable desde la cabecera, con la posición recordada (GA-012, 0.3.5a).
 - [ ] **Etiqueta «(retorno)» en transportes.** Depende de la clase `returning` del icono de la lista de comercio. Falta confirmar con filas reales qué significa en un transporte entre ciudades propias.
 - [ ] **Retornos de tropas entre vistas.** La vista premium los llama `return_own_units` y la normal los ve como apoyo o ataque con `returning`, así que registrar el mismo retorno desde ambas vistas aún lo duplica.
 - [ ] **Filas sin icono reconocido.** Caen en el registro genérico con id aleatorio: se etiquetan «Transporte» y no se deduplican.
