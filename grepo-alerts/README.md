@@ -16,7 +16,7 @@ Instala **un solo canal**. Si están los dos, el segundo en cargar se detiene y 
 
 - **Botón flotante** en la pantalla del juego: abre el panel con tus alertas, el historial y la configuración.
 - **Registro automático** de ataques y apoyos que llegan a tus ciudades.
-- **Alarma de ataque entrante:** suena cuando el contador de ataques de la barra sube y se detiene al llegar a cero, como la de GRCRT y DIO-Tools. Si GRCRT no está instalado, el script consulta al juego cada 10 s para no tardar en enterarse. Ataques que entran en un lapso de 5 s suenan una sola vez; los siguientes solo actualizan el aviso. Se desactiva en Configuración.
+- **Alarma de ataque entrante:** suena cuando el contador de ataques de la barra sube y se detiene al llegar a cero, como la de GRCRT y DIO-Tools. Si GRCRT no está instalado, el script consulta al juego cada 10 s para no tardar en enterarse. Tiene su propio sonido (`assets/alarma-ataque-entrante.mp3`, incrustado en el script) para distinguirlo de los pitidos de la cuenta regresiva. Ataques que entran en un lapso de 5 s suenan una sola vez; los siguientes solo actualizan el aviso. Se desactiva en Configuración.
 - **Campanas 🔔** junto a la hora de cada movimiento, para registrarlo a mano. Funcionan en la lista de movimientos de la barra, en la lista de comercio y en el visor de órdenes premium. Ataque, espionaje, apoyo, conquista con colono, transporte y retornos se muestran con su nombre. Si el movimiento ya estaba registrado, la campana lo indica con «Ya registrado».
 - **Alertas personalizadas** por cuenta regresiva o por hora exacta. La hora exacta se interpreta en la zona horaria del juego, no en la de tu navegador.
 - **Aviso al cumplirse:** alarma sonora, aviso visual y, si lo activas, notificación del navegador. Por defecto avisa 3 segundos antes; el margen se cambia en la configuración.
@@ -48,4 +48,5 @@ node test/movement-icon-harness.js
 node test/cross-view-dedup-harness.js
 node test/panel-drag-harness.js
 node test/attack-alarm-harness.js
+node test/attack-sound-harness.js
 ```
