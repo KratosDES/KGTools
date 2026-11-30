@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GrepoAlerts (Beta) — Alertas para Grepolis
 // @namespace    grepo-alerts-beta
-// @version      0.3.4b
+// @version      0.3.4c
 // @description  Alertas de movimientos, construcciones y eventos personalizados. Sin automatización.
 // @author       KratosDES
 // @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%232b1d10%27%2F%3E%3Cpath%20d%3D%27M32%2012c-9%200-15%207-15%2016v8l-5%208h40l-5-8v-8c0-9-6-16-15-16z%27%20fill%3D%27%23f0b429%27%2F%3E%3Ccircle%20cx%3D%2732%27%20cy%3D%2752%27%20r%3D%275%27%20fill%3D%27%23f0b429%27%2F%3E%3Ccircle%20cx%3D%2748%27%20cy%3D%2716%27%20r%3D%279%27%20fill%3D%27%23e5533d%27%2F%3E%3C%2Fsvg%3E
@@ -79,7 +79,7 @@
   // CONFIG
   // ════════════════════════════════════════════════════════════════
   GA.CHANNEL        = CHANNEL;
-  GA.VERSION        = '0.3.4b';
+  GA.VERSION        = '0.3.4c';
   GA.VERSION_LABEL  = GA.VERSION + (CHANNEL === 'beta' ? ' (Beta)' : '');   // lo que se muestra; el payload y @version llevan solo el número
   GA.STORAGE_PREFIX = 'grepo_alerts';
   GA.POLL_INTERVAL  = 500;    // ms — intervalo de polling para init
@@ -316,6 +316,7 @@
         visualEnabled:   true,
         browserEnabled:  false,
         autoplayEnabled: false,
+        attackAlarmEnabled: true,
         volume:          0.6,
         earlyMs:         3000,
         ...(this._read().settings || {})
@@ -873,10 +874,11 @@
       return this._ctx;
     },
 
-    fire(alert) {
+    /** opts.silent: muestra el aviso sin sonido (para no superponer alarmas). */
+    fire(alert, opts = {}) {
       const s = GA.storage.getSettings();
       log('Firing notification:', alert.label);
-      if (s.soundEnabled) {
+      if (s.soundEnabled && !opts.silent) {
         this.sound();
         GA.ui.showMuteIndicator(true);
       }
@@ -920,6 +922,7 @@
         const REPEATS = 3;
         const PAUSE   = 0.8;
         const seqDur  = BEEPS * (ON + OFF);
+        this._soundEndsAt = Date.now() + (REPEATS * (seqDur + PAUSE) - PAUSE) * 1000;
 
         for (let r = 0; r < REPEATS; r++) {
           const base = now + r * (seqDur + PAUSE);
@@ -942,8 +945,14 @@
       } catch (e) { log('Audio error:', e); }
     },
 
+    /** true mientras la alarma sigue sonando */
+    isSounding() {
+      return Date.now() < (this._soundEndsAt || 0);
+    },
+
     /** Detiene la alarma al instante — cancela todos los osciladores programados */
     stopSound() {
+      this._soundEndsAt = 0;
       this._oscillators.forEach(osc => {
         try { osc.stop(); } catch (e) { /* ya detenido o nunca arrancó */ }
       });
@@ -970,7 +979,7 @@
       el.innerHTML = `
         <span class="ga_toast_icon">${GA.utils.esc(alert.icon)}</span>
         <div class="ga_toast_body">
-          <div class="ga_toast_title">Movimiento completado</div>
+          <div class="ga_toast_title">${GA.utils.esc(alert.title || 'Movimiento completado')}</div>
           <div class="ga_toast_msg">${GA.utils.esc(alert.label)}</div>
         </div>
         ${renewBtn}
@@ -1020,6 +1029,80 @@
           log('Browser notification permission:', p);
         });
       }
+    }
+  };
+
+  // ════════════════════════════════════════════════════════════════
+  // MODULE: AttackAlarm (GA-005)
+  // Alarma de ataque entrante. Misma señal que GRCRT y DIO-Tools (y NaKamize en el lab): el contador del
+  // indicador de ataques de la barra (div.activity.attack_indicator .count). Si sube, suena; si llega a 0,
+  // se detiene. El juego pide notificaciones solo cada 5 min; GRCRT lo hace cada 10 s con
+  // gpAjax.ajaxGet('notify','fetch'). Si GRCRT no está, lo hacemos nosotros con la misma llamada.
+  // ════════════════════════════════════════════════════════════════
+  GA.attackAlarm = {
+    POLL_MS: 10000,
+    SOUND_GAP_MS: 5000,   // ataques dentro de este lapso suenan una sola vez
+    _last: 0,
+    _ringing: false,
+    _lastRingAt: 0,
+
+    /** Ataques entrantes que muestra el indicador de la barra (0 si está apagado o no se puede leer). */
+    readCount() {
+      const ind = document.querySelector('div.activity.attack_indicator');
+      if (!ind || !ind.classList.contains('active')) return 0;
+      const n = parseInt(ind.querySelector('.count')?.textContent, 10);
+      return Number.isFinite(n) ? n : 0;
+    },
+
+    /** true si GRCRT está en la página (hace su propia consulta cada 10 s). */
+    grcrtPresent() {
+      return !!(GA.game._uw().RepConv || document.getElementById('grcrt_mnu') || document.getElementById('grcrtSound'));
+    },
+
+    /** Reacciona al valor del contador: sube = ataque nuevo (suena); 0 = se acabó (corta). */
+    onCount(n) {
+      const prev = this._last;
+      this._last = n;
+      if (n > prev) {
+        if (!GA.storage.getSettings().attackAlarmEnabled) return;
+        // Sin superponer sonidos: si ya sonó hace menos de 5 s o sigue sonando, solo se actualiza el aviso.
+        const now    = Date.now();
+        const silent = now - this._lastRingAt < this.SOUND_GAP_MS || GA.notifications.isSounding();
+        if (!silent) this._lastRingAt = now;
+        this._ringing = true;
+        GA.notifications.fire({
+          id: `attack_in_${now}`, type: 'attack', icon: '⚔️',
+          title: 'Ataque entrante', label: `Ataques entrantes: ${n}`, tsMs: now
+        }, { silent });
+      } else if (n === 0 && this._ringing) {
+        this._ringing = false;
+        this._lastRingAt = 0;
+        GA.notifications.stopSound();
+      }
+    },
+
+    /** Pide al juego las notificaciones nuevas (sin esto un ataque puede tardar hasta 5 min en aparecer). */
+    _poll() {
+      if (!GA.storage.getSettings().attackAlarmEnabled || this.grcrtPresent()) return;
+      try { GA.game._uw().gpAjax?.ajaxGet('notify', 'fetch', { no_sysmsg: false }, false, () => {}); }
+      catch (e) { log('notify/fetch error:', e); }
+    },
+
+    start() {
+      let tries = 0;
+      const attach = () => {
+        const ind = document.querySelector('div.activity.attack_indicator');
+        if (!ind) {
+          if (tries++ < 120) setTimeout(attach, 500);
+          else warn('Attack indicator not found — incoming attack alarm disabled');
+          return;
+        }
+        new MutationObserver(() => this.onCount(this.readCount()))
+          .observe(ind, { attributes: true, childList: true, characterData: true, subtree: true });
+        this.onCount(this.readCount());   // ya hay ataques al cargar: también avisa
+      };
+      attach();
+      setInterval(() => this._poll(), this.POLL_MS);
     }
   };
 
@@ -2000,6 +2083,7 @@
         { key: 'visualEnabled',   label: '📋 Notificación visual'        },
         { key: 'browserEnabled',  label: '💬 Notificación del navegador' },
         { key: 'autoplayEnabled', label: '▶️ Autoplay (sin click previo)' },
+        { key: 'attackAlarmEnabled', label: '⚔️ Alarma de ataque entrante' },
       ];
 
       el.innerHTML = toggles.map(r => `
@@ -2475,6 +2559,9 @@
 
     // El audio se desbloquea con el primer gesto, para que la alarma suene tras recargar
     GA.notifications.armAudioUnlock();
+
+    // Alarma de ataque entrante (contador del indicador de la barra)
+    GA.attackAlarm.start();
 
     // Estadísticas anónimas: ventana de aceptación (solo Europa) o envío diario
     GA.telemetry.start();
