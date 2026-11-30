@@ -1,10 +1,11 @@
 # Bugs y pendientes — grepo-alerts
 
-Última revisión: 2026-11-30 (estable 0.3.4, beta 0.3.4h).
+Última revisión: 2026-11-30 (estable 0.3.4, beta 0.3.4i).
 
 ## Pendientes
 
 - [ ] **Verificar en el juego.** Lo siguiente está corregido en el código y cubierto por pruebas, pero no se ha probado en el juego:
+  - El panel sube al hacer clic en él y queda debajo al hacer clic en otra ventana del juego (0.3.4i). Prueba: `test/panel-focus-harness.js`.
   - Nombre «Conquista» para el colono (los de Ataque, Espionaje y el recurso «plata» ya se vieron en el juego).
 - [ ] **Retornos de tropas entre vistas.** La vista premium los llama `return_own_units` y la normal los ve como apoyo o ataque con `returning`, así que registrar el mismo retorno desde ambas vistas aún lo duplica.
 - [ ] **Filas sin icono reconocido.** Caen en el registro genérico con id aleatorio: se etiquetan «Transporte» y no se deduplican.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GrepoAlerts (Beta) — Alertas para Grepolis
 // @namespace    grepo-alerts-beta
-// @version      0.3.4h
+// @version      0.3.4i
 // @description  Alertas de movimientos, construcciones y eventos personalizados. Sin automatización.
 // @author       KratosDES
 // @license      GPL-3.0-or-later
@@ -80,7 +80,7 @@
   // CONFIG
   // ════════════════════════════════════════════════════════════════
   GA.CHANNEL        = CHANNEL;
-  GA.VERSION        = '0.3.4h';
+  GA.VERSION        = '0.3.4i';
   GA.VERSION_LABEL  = GA.VERSION + (CHANNEL === 'beta' ? ' (Beta)' : '');   // lo que se muestra; el payload y @version llevan solo el número
   GA.STORAGE_PREFIX = 'grepo_alerts';
   GA.POLL_INTERVAL  = 500;    // ms — intervalo de polling para init
@@ -1898,6 +1898,7 @@
 
       p.querySelector('#ga_close').onclick = () => this.closePanel();
       p.addEventListener('mousedown', (e) => this._onDragStart(e));
+      document.addEventListener('mousedown', (e) => this._onDocMouseDown(e), true);
 
       p.querySelectorAll('.ga_tab').forEach(tab => {
         tab.onclick = () => this._switchTab(tab.dataset.tab);
@@ -1998,6 +1999,33 @@
       };
       document.addEventListener('mousemove', move);
       document.addEventListener('mouseup', stop);
+    },
+
+    // El panel se comporta como una ventana del juego: en reposo queda debajo de ellas (900, hoja de estilos);
+    // al hacer clic en él sube justo por encima de la más alta (las ventanas del juego son .ui-dialog, desde 1002
+    // y el juego las sube al enfocarlas) y al hacer clic en una ventana del juego vuelve a quedar debajo.
+    // Nunca llega a 4999, la capa de los desplegables de la barra.
+    _raisePanel() {
+      const p = document.getElementById('ga_panel');
+      if (!p) return;
+      let top = 1000;
+      document.querySelectorAll('.ui-dialog').forEach(d => {
+        const z = parseInt(d.style.zIndex, 10);
+        if (Number.isFinite(z) && z > top) top = z;
+      });
+      p.style.zIndex = String(Math.min(top + 1, 4998));
+    },
+
+    _lowerPanel() {
+      const p = document.getElementById('ga_panel');
+      if (p) p.style.zIndex = '';
+    },
+
+    _onDocMouseDown(e) {
+      const t = e && e.target;
+      if (!t || !t.closest) return;
+      if (t.closest('#ga_panel')) this._raisePanel();
+      else if (t.closest('.ui-dialog')) this._lowerPanel();
     },
 
     // Cierra el panel explícitamente (botón ✕), sin importar el estado del toggle.
