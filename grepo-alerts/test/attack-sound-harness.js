@@ -36,6 +36,7 @@ const code = block.slice(0, block.lastIndexOf('};') + 2);
 
 function makeWorld({ sound = true, volume = 0.5 } = {}) {
   const log = { beeps: 0, toasts: 0, mute: [], plays: [], audios: [] };
+  const clock = { now: 5000000 };
   class FakeAudio {
     constructor(src) { this.src = src; this.paused = true; this.currentTime = 0; this.duration = 2.16; this.volume = 1; log.audios.push(this); }
     play() { this.paused = false; log.plays.push(this.src); return Promise.resolve(); }
@@ -43,16 +44,17 @@ function makeWorld({ sound = true, volume = 0.5 } = {}) {
   }
   const GA = {
     ATTACK_SOUND: m ? m[1] : 'data:audio/mpeg;base64,AAAA',
+    ATTACK_SOUND_MIN_MS: Number((source.match(/GA\.ATTACK_SOUND_MIN_MS\s*=\s*(\d+)/) || [])[1]),
     storage: { getSettings: () => ({ soundEnabled: sound, visualEnabled: true, browserEnabled: false, volume }) },
     ui: { showMuteIndicator: (v) => log.mute.push(v) },
   };
-  const sandbox = { GA, Audio: FakeAudio, Date, Math, log: () => {}, window: {}, document: {}, Notification: undefined };
+  const sandbox = { GA, Audio: FakeAudio, Date: { now: () => clock.now }, Math, log: () => {}, window: {}, document: {}, Notification: undefined };
   vm.runInNewContext(code, sandbox);
   const n = GA.notifications;
   n._unlockAudio = () => ({});
   n.sound = () => { log.beeps++; };
   n.toast = () => { log.toasts++; };
-  return { n, log };
+  return { n, log, clock };
 }
 
 {
@@ -88,6 +90,38 @@ function makeWorld({ sound = true, volume = 0.5 } = {}) {
   w.n.fire({ label: 'x', sound: 'attack' });
   check('the next attack plays again from the start', w.log.plays.length === 2 && w.log.audios.length === 1);
 }
+
+// 2b) The sound repeats until it has covered at least 3 seconds (the clip lasts 2.16 s: two passes).
+{
+  const w = makeWorld();
+  w.n.fire({ label: 'x', sound: 'attack' });
+  const a = w.log.audios[0];
+  w.clock.now += 2160;
+  a.onended();
+  check('after the first pass (2.2 s) it plays again', w.log.plays.length === 2);
+  check('the repeat starts from the beginning', a.currentTime === 0);
+  check('still sounding during the second pass', w.n.isSounding() === true);
+  w.clock.now += 2160;
+  a.onended();
+  check('after 3 s or more it stops repeating', w.log.plays.length === 2);
+}
+{
+  const w = makeWorld();
+  w.n.fire({ label: 'x', sound: 'attack' });
+  const a = w.log.audios[0];
+  w.clock.now += 2160;
+  w.n.stopSound();
+  a.onended();
+  check('mute during the loop prevents the repeat', w.log.plays.length === 1);
+}
+{
+  const w = makeWorld();
+  w.n.fire({ label: 'x', sound: 'attack' });
+  w.clock.now += 4400;
+  check('no longer sounding after the whole loop', w.n.isSounding() === false);
+}
+
+check('minimum duration is at least 3 seconds', Number((source.match(/GA\.ATTACK_SOUND_MIN_MS\s*=\s*(\d+)/) || [])[1]) >= 3000);
 
 // 3) The attack alarm asks for that sound.
 check('attack alarm raises alerts with sound: attack', /type:\s*'attack',\s*icon:\s*'⚔️',\s*sound:\s*'attack'/.test(source));
