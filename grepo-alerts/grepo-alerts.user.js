@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GrepoAlerts (Beta) — Alertas para Grepolis
 // @namespace    grepo-alerts-beta
-// @version      0.3.4g
+// @version      0.3.4h
 // @description  Alertas de movimientos, construcciones y eventos personalizados. Sin automatización.
 // @author       KratosDES
 // @license      GPL-3.0-or-later
@@ -80,7 +80,7 @@
   // CONFIG
   // ════════════════════════════════════════════════════════════════
   GA.CHANNEL        = CHANNEL;
-  GA.VERSION        = '0.3.4g';
+  GA.VERSION        = '0.3.4h';
   GA.VERSION_LABEL  = GA.VERSION + (CHANNEL === 'beta' ? ' (Beta)' : '');   // lo que se muestra; el payload y @version llevan solo el número
   GA.STORAGE_PREFIX = 'grepo_alerts';
   GA.POLL_INTERVAL  = 500;    // ms — intervalo de polling para init
@@ -677,7 +677,7 @@
     /**
      * Fila de la lista de comercio de la barra (#toolbar_activity_trades_list .item.trade[data-id]).
      * Trae el id del trade pero ningún timestamp: la hora sale de .time (tiempo restante).
-     * El id es estable por trade y por tramo (ida o retorno), así la campana detecta "Ya registrado".
+     * El id es estable por trade y por la clase `returning` del icono, así la campana detecta "Ya registrado".
      */
     fromTradeRow(row) {
       const idNum = row.dataset?.id;
@@ -688,8 +688,8 @@
 
       const returning = !!row.querySelector('.icon.returning');
       const town      = row.querySelector('.town_link a')?.textContent?.trim();
-      const label     = `${this._meta('transport').label}${returning ? ' (retorno)' : ''}`
-                      + (town ? `: ${town}` : '');
+      // Un envío cancelado devuelve los recursos al instante: un transporte nunca va "de retorno", sin etiqueta.
+      const label     = this._meta('transport').label + (town ? `: ${town}` : '');
 
       return this._base(
         `dom_trade_${idNum}${returning ? '_ret' : ''}`,

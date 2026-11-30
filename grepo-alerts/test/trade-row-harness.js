@@ -62,8 +62,10 @@ check('different trade -> different id', parser.fromTradeRow(makeRow({ id: '9000
 check('type is transport, source DOM', a && a.type === 'transport' && a.source === 'DOM');
 check('modelId is the numeric data-id', a && a.modelId === 8395);
 check('tsMs = now + remaining', a && a.tsMs === NOW + 866000, a && a.tsMs);
-check('label names the return leg and town', a && a.label === 'Transporte (retorno): 07A0-Qarkash', a && a.label);
-check('label without town degrades cleanly', parser.fromTradeRow(makeRow({ town: null })).label === 'Transporte (retorno)');
+// A cancelled shipment's resources come back instantly, so a transport is never "returning": no "(retorno)" label.
+check('label is the transport and the town, without "(retorno)"', a && a.label === 'Transporte: 07A0-Qarkash', a && a.label);
+check('label without town degrades cleanly', parser.fromTradeRow(makeRow({ town: null })).label === 'Transporte');
+check('outbound row label has no "(retorno)" either', outbound && outbound.label === 'Transporte: 07A0-Qarkash', outbound && outbound.label);
 
 check('row without data-id -> null', parser.fromTradeRow(makeRow({ id: null })) === null);
 check('non-trade row -> null', parser.fromTradeRow(makeRow({ isTrade: false })) === null);

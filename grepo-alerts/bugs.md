@@ -1,22 +1,25 @@
 # Bugs y pendientes — grepo-alerts
 
-Última revisión: 2026-11-30 (estable 0.3.4, beta 0.3.4g).
+Última revisión: 2026-11-30 (estable 0.3.4, beta 0.3.4h).
 
 ## Pendientes
 
 - [ ] **Verificar en el juego.** Lo siguiente está corregido en el código y cubierto por pruebas, pero no se ha probado en el juego:
-  - Hora exacta en la zona horaria del juego (GA-003).
-  - Registro del mismo movimiento desde la vista normal y la premium sin duplicados (GA-001).
-  - Aviso de la campana de comercio («✓ Ya registrado»): en la 0.3.4f no se veía; desde la 0.3.4g se dibuja fuera de la lista del juego (GA-001). Prueba: `test/bell-tip-harness.js`.
-  - Nombres Ataque, Espionaje y Conquista; recurso «plata» en los transportes.
-  - Sonido tras recargar la página y botón «Limpiar historial» (GA-008).
-  - Ventana de consentimiento europeo (GA-007).
-- [ ] **Etiqueta «(retorno)» en transportes.** Depende de la clase `returning` del icono de la lista de comercio. Falta confirmar con filas reales qué significa en un transporte entre ciudades propias.
+  - Nombre «Conquista» para el colono (los de Ataque, Espionaje y el recurso «plata» ya se vieron en el juego).
 - [ ] **Retornos de tropas entre vistas.** La vista premium los llama `return_own_units` y la normal los ve como apoyo o ataque con `returning`, así que registrar el mismo retorno desde ambas vistas aún lo duplica.
 - [ ] **Filas sin icono reconocido.** Caen en el registro genérico con id aleatorio: se etiquetan «Transporte» y no se deduplican.
 
 ## Cerrados
 
+- [x] **Etiqueta «(retorno)» en transportes** (0.3.4h). Decisión del dueño: no debe existir, porque al cancelar un envío los recursos vuelven al instante. El transporte se rotula solo «Transporte: ciudad». Los retornos de tropas conservan su etiqueta. Prueba: `test/trade-row-harness.js`.
+
+- [x] **Hora exacta en la zona horaria del juego** (GA-003). Verificado por el dueño (2026-11-30): parece funcionar. Una captura muestra las horas «Llega» coherentes con las cuentas regresivas y con 2 horas de diferencia respecto al reloj del equipo.
+- [x] **Aviso de la campana de comercio** (GA-001, 0.3.4g). Verificado por el dueño (2026-11-30): ahora se ve. Prueba: `test/bell-tip-harness.js`.
+- [x] **Sonido de las alarmas tras recargar la página** (GA-008) y **ventana de consentimiento europeo** (GA-007). Verificados por el dueño (2026-11-30).
+- [x] **Nombres Ataque, Espionaje y recurso «plata»** (0.3.3e). Vistos en el juego en una captura del panel (2026-11-30): «Ataque entrante», «Espionaje», «Transporte → … [pla…».
+
+- [x] **Registro del mismo movimiento desde la vista normal y la premium** (GA-001). Verificado en el juego por el dueño (2026-11-30): los duplicados se manejan bien. Quedan aparte los retornos de tropas entre vistas.
+- [x] **Botón «Limpiar historial»** (GA-008). Verificado en el juego por el dueño (2026-11-30).
 - [x] **Alarma de ataque entrante (GA-005)**, con sonido propio repetido 3 veces y sin superponerse en 5 s (0.3.4c a 0.3.4f). Verificada en el juego por el dueño. La consulta propia al servidor solo corre sin GRCRT. Pruebas: `test/attack-alarm-harness.js`, `test/attack-sound-harness.js`.
 - [x] **Panel arrastrable (GA-012)** con la posición recordada, y **capa del panel por debajo de las ventanas del juego (GA-013)** (0.3.4b). Verificados en el juego por el dueño. Prueba: `test/panel-drag-harness.js`.
 - [x] **Varias alarmas a la vez con GRCRT o DIO-Tools.** Decisión del dueño (2026-11-30): se deja así; cada script suena por su cuenta y la nuestra se apaga en Configuración.
