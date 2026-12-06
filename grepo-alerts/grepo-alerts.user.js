@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GrepoAlerts (Beta) — Alertas para Grepolis
 // @namespace    grepo-alerts-beta
-// @version      0.3.4i
+// @version      0.3.4j
 // @description  Alertas de movimientos, construcciones y eventos personalizados. Sin automatización.
 // @author       KratosDES
 // @license      GPL-3.0-or-later
@@ -80,7 +80,7 @@
   // CONFIG
   // ════════════════════════════════════════════════════════════════
   GA.CHANNEL        = CHANNEL;
-  GA.VERSION        = '0.3.4i';
+  GA.VERSION        = '0.3.4j';
   GA.VERSION_LABEL  = GA.VERSION + (CHANNEL === 'beta' ? ' (Beta)' : '');   // lo que se muestra; el payload y @version llevan solo el número
   GA.STORAGE_PREFIX = 'grepo_alerts';
   GA.POLL_INTERVAL  = 500;    // ms — intervalo de polling para init
@@ -454,6 +454,7 @@
       transport:         { label: 'Transporte',      icon: '📦'  },
       building:          { label: 'Construcción',    icon: '🏗️'  },
       unit:              { label: 'Reclutamiento',   icon: '🗡️'  },
+      hero:              { label: 'Llegada de héroe', icon: '🛡️'  },
       farm:              { label: 'Farm',            icon: '🌾'  },
       custom:            { label: 'Personalizada',   icon: '📝'  },
     },
@@ -598,6 +599,23 @@
         { modelId: Number(idNum), source: isUnits ? 'MovementsUnits' : 'DOM', label,
           ...(town ? { towns: [town] } : {}) }
       );
+    },
+
+    fromHeroTravel(progress) {
+      const heroId = [...progress.classList]
+        .map(name => name.match(/^pb_on_the_way_town_([\w-]+)$/)?.[1])
+        .find(Boolean);
+      const townId = heroId ? null : GA.game.getCurrentTownId();
+      if (!heroId && townId == null) return null;
+
+      const countdown = progress.querySelector(':scope > .caption > .curr');
+      if (!/^\d+:[0-5]\d:[0-5]\d$/.test(countdown?.textContent.trim() ?? '')) return null;
+      const tsMs = GA.utils.parseTimer(countdown);
+      if (!Number.isFinite(tsMs) || tsMs <= Date.now()) return null;
+
+      // The town view identifies the destination, not the hero. Do not guess cross-view identity.
+      const heroTravel = heroId ? `hero_${heroId}` : `town_${townId}`;
+      return this._base(`hero_arrival_${heroTravel}_${tsMs}`, 'hero', tsMs, townId, { heroTravel });
     },
 
     /**
@@ -781,7 +799,8 @@
     /** Schedula el setTimeout para la notificación */
     _schedule(alert) {
       const settings = GA.storage.getSettings();
-      const delay = alert.tsMs - Date.now() - (settings.earlyMs ?? 0);
+      const earlyMs = alert.type === 'hero' ? 0 : (settings.earlyMs ?? 0);
+      const delay = alert.tsMs - Date.now() - earlyMs;
 
       if (delay <= 0) {
         // Pasó o está ocurriendo ahora
@@ -1349,6 +1368,7 @@
           flex-shrink: 0;
           position: relative;
         }
+        .ga_bell_hero { background: transparent; border: 0; padding: 0; }
         /* Lista de movimientos: superpuesta junto a la hora, fuera del flujo para no mover el nombre de la ciudad */
         .ga_bell.ga_bell_mov {
           position: absolute;
@@ -2268,6 +2288,49 @@
       '.time',
     ].join(','),
 
+    HERO_TOWN_PROGRESS: '.hero_in_town > .pb_on_the_way_town.single-progressbar',
+    HERO_OVERVIEW_PROGRESS: '.hero_slot > .locations > .on_the_way_town > .single-progressbar',
+
+    _scanHeroBells() {
+      const selector = `${this.HERO_TOWN_PROGRESS}, ${this.HERO_OVERVIEW_PROGRESS}`;
+      document.querySelectorAll(selector).forEach(progress => {
+        if (!progress.matches(this.HERO_TOWN_PROGRESS)
+            && ![...progress.classList].some(name => /^pb_on_the_way_town_[\w-]+$/.test(name))) return;
+        if (progress.querySelector(':scope > .ga_bell_hero')) return;
+
+        const bell = document.createElement('button');
+        bell.type = 'button';
+        bell.className = 'ga_bell ga_bell_hero';
+        bell.title = 'Registrar llegada de héroe (GrepoAlerts)';
+        bell.setAttribute('aria-label', bell.title);
+        bell.textContent = '🔔';
+        bell.onclick = e => {
+          e.stopPropagation();
+          e.preventDefault();
+          const alert = GA.parser.fromHeroTravel(progress);
+          if (!alert) return this._bellTip(bell, '❌ No se pudo leer el timer', 'error');
+
+          const duplicate = GA.storage.getAlerts().some(a => a.heroTravel === alert.heroTravel
+            && Math.abs(a.tsMs - alert.tsMs) <= 3000);
+          if (duplicate || !GA.tracker.track(alert)) return this._bellTip(bell, '✓ Ya registrado', 'info');
+
+          bell.classList.add('ga_tracked');
+          this._bellTip(bell, `✓ ${GA.utils.formatRelative(alert.tsMs)}`, 'ok');
+        };
+        progress.appendChild(bell);
+      });
+    },
+
+    _startHeroObserver() {
+      // Use the lab's movement-observer pattern (CLAUDE.md, LAB-FIRST), scoped to new hero widgets.
+      const selector = `${this.HERO_TOWN_PROGRESS}, ${this.HERO_OVERVIEW_PROGRESS}`;
+      new MutationObserver(mutations => {
+        const changed = mutations.some(m => [...m.addedNodes].some(node => node.nodeType === 1
+          && (node.matches(selector) || node.querySelector(selector))));
+        if (changed) this._scanHeroBells();
+      }).observe(document.body, { childList: true, subtree: true });
+    },
+
     scanAndInject() {
       // Filas explícitas
       document.querySelectorAll(this.CANDIDATE_SELECTORS).forEach(row => {
@@ -2596,6 +2659,8 @@
       this.buildFAB();
       this.buildPanel();
       this.startObserver();
+      this._startHeroObserver();
+      this._scanHeroBells();
       this.scanAndInject();   // primera pasada
       log('UI ready');
     }
