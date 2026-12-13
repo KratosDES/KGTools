@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GrepoAlerts (Beta) — Alertas para Grepolis
 // @namespace    grepo-alerts-beta
-// @version      0.3.4k
+// @version      0.3.4l
 // @description  Alertas de movimientos, construcciones y eventos personalizados. Sin automatización.
 // @author       KratosDES
 // @license      GPL-3.0-or-later
@@ -80,7 +80,7 @@
   // CONFIG
   // ════════════════════════════════════════════════════════════════
   GA.CHANNEL        = CHANNEL;
-  GA.VERSION        = '0.3.4k';
+  GA.VERSION        = '0.3.4l';
   GA.VERSION_LABEL  = GA.VERSION + (CHANNEL === 'beta' ? ' (Beta)' : '');   // lo que se muestra; el payload y @version llevan solo el número
   GA.STORAGE_PREFIX = 'grepo_alerts';
   GA.POLL_INTERVAL  = 500;    // ms — intervalo de polling para init
@@ -214,6 +214,15 @@
     /** ID único corto */
     uid() {
       return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    },
+
+    /**
+     * Hero alerts show the game's own portrait: its stylesheet maps these classes to the sprite,
+     * so it survives the sprite file being renamed on game updates.
+     */
+    alertIconHtml(alert) {
+      const heroId = alert.type === 'hero' && /^hero_([\w-]+)$/.exec(alert.heroTravel ?? '')?.[1];
+      return heroId ? `<div class="hero_icon hero25x25 ${heroId}"></div>` : this.esc(alert.icon);
     },
 
     /** Escapa HTML básico */
@@ -1039,7 +1048,7 @@
       const el = document.createElement('div');
       el.className = 'ga_toast';
       el.innerHTML = `
-        <span class="ga_toast_icon">${GA.utils.esc(alert.icon)}</span>
+        <span class="ga_toast_icon">${GA.utils.alertIconHtml(alert)}</span>
         <div class="ga_toast_body">
           <div class="ga_toast_title">${GA.utils.esc(alert.title || 'Movimiento completado')}</div>
           <div class="ga_toast_msg">${GA.utils.esc(alert.label)}</div>
@@ -1383,6 +1392,7 @@
           position: relative;
         }
         .ga_bell_hero { background: transparent; border: 0; padding: 0; }
+        .on_the_way_town > .ga_bell_hero { position: relative; z-index: 10; }
         /* Lista de movimientos: superpuesta junto a la hora, fuera del flujo para no mover el nombre de la ciudad */
         .ga_bell.ga_bell_mov {
           position: absolute;
@@ -1604,6 +1614,7 @@
         .ga_row.ga_done { border-left-color: var(--ga-green); opacity: .65; }
 
         .ga_row_icon { font-size: 16px; flex-shrink: 0; }
+        .ga_row_icon .hero_icon, .ga_toast_icon .hero_icon { display: block; width: 25px; height: 25px; }
         .ga_row_info { flex: 1; min-width: 0; }
         .ga_row_label {
           font-size: 12px;
@@ -2136,7 +2147,7 @@
 
         return `
           <div class="ga_row ${a.status === 'notified' ? 'ga_done' : ''}">
-            <span class="ga_row_icon">${GA.utils.esc(a.icon)}</span>
+            <span class="ga_row_icon">${GA.utils.alertIconHtml(a)}</span>
             <div class="ga_row_info">
               <div class="ga_row_label" title="${GA.utils.esc(a.label)}">${GA.utils.esc(a.label)}</div>
               <div class="ga_row_meta">${meta}</div>
@@ -2308,9 +2319,11 @@
     _scanHeroBells() {
       const selector = `${this.HERO_TOWN_PROGRESS}, ${this.HERO_OVERVIEW_PROGRESS}`;
       document.querySelectorAll(selector).forEach(progress => {
-        if (!progress.matches(this.HERO_TOWN_PROGRESS)
-            && ![...progress.classList].some(name => /^pb_on_the_way_town_[\w-]+$/.test(name))) return;
-        if (progress.querySelector(':scope > .ga_bell_hero')) return;
+        const inTown = progress.matches(this.HERO_TOWN_PROGRESS);
+        if (!inTown && ![...progress.classList].some(name => /^pb_on_the_way_town_[\w-]+$/.test(name))) return;
+        // In the Council the bar's own layers cover anything inside it, so the bell goes right before the bar.
+        const host = inTown ? progress : progress.parentElement;
+        if (host.querySelector(':scope > .ga_bell_hero')) return;
 
         const bell = document.createElement('button');
         bell.type = 'button';
@@ -2331,7 +2344,8 @@
           bell.classList.add('ga_tracked');
           this._bellTip(bell, `✓ ${GA.utils.formatRelative(alert.tsMs)}`, 'ok');
         };
-        progress.appendChild(bell);
+        if (inTown) progress.appendChild(bell);
+        else host.insertBefore(bell, progress);
       });
     },
 

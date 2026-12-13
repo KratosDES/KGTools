@@ -54,6 +54,12 @@ function rowFor(selector, classes, text) {
     },
     appendChild(bell) { this.bells.push(bell); },
   };
+  const wrapper = [];
+  row.parentElement = {
+    querySelector: sel => (sel === ':scope > .ga_bell_hero' ? wrapper[0] : null),
+    insertBefore(bell, ref) { assert.equal(ref, row); wrapper.push(bell); },
+  };
+  row.outside = wrapper;
   rows.push(row);
   return row;
 }
@@ -81,9 +87,10 @@ if (!process.argv.includes('--movement-only')) {
   const overview = rowFor(overviewSelector, ['pb_on_the_way_town_atalanta', 'single-progressbar', 'double_border'], '02:51:42');
   const unrelated = rowFor(overviewSelector, ['single-progressbar'], '02:51:42');
   onMutation([{ addedNodes: [overview] }]);
-  assert.equal(overview.bells.length, 1, 'Overview travel offers registration');
-  assert.equal(unrelated.bells.length, 0);
-  click(overview.bells[0]);
+  assert.equal(overview.outside.length, 1, 'Overview bell sits before the bar, where the bar layers cannot cover it');
+  assert.equal(overview.bells.length, 0);
+  assert.equal(unrelated.outside.length, 0);
+  click(overview.outside[0]);
   assert.equal(ga.storage.getAlerts()[1].tsMs, time + 10302000);
 }
 
@@ -116,16 +123,26 @@ if (!process.argv.includes('--movement-only')) {
   late.closest = sel => sel.includes('.hero_slot') ? { querySelector: s => s === '.hero_caption' ? caption : null } : null;
   const child = { nodeType: 1, matches: () => false, querySelector: () => null };
   onMutation([{ target: late, addedNodes: [child] }]);
-  assert.equal(late.bells.length, 1, 'Council bar rendered after insertion still gets a bell');
+  assert.equal(late.outside.length, 1, 'Council bar rendered after insertion still gets a bell');
   const before = ga.storage.getAlerts().length;
-  click(late.bells[0]);
+  click(late.outside[0]);
   assert.equal(ga.storage.getAlerts()[before].label, 'Llegada de héroe: Deimos (07A-XXX)', 'Council names hero and destination');
   console.log('PASS: Council late render and destination');
 }
 
+if (!process.argv.includes('--movement-only')) {
+  assert.equal(ga.utils.alertIconHtml?.({ type: 'hero', icon: 'x', heroTravel: 'hero_aristotle' }),
+    '<div class="hero_icon hero25x25 aristotle"></div>', 'Hero alerts use the game portrait');
+  ga.utils.esc = value => `esc:${value}`;
+  assert.equal(ga.utils.alertIconHtml({ type: 'hero', icon: 'x', heroTravel: 'town_42' }), 'esc:x');
+  assert.equal(ga.utils.alertIconHtml({ type: 'hero', icon: 'x', heroTravel: 'hero_a" onmouseover="1' }), 'esc:x');
+  assert.equal(ga.utils.alertIconHtml({ type: 'attack', icon: 'x' }), 'esc:x');
+  console.log('PASS: hero portrait icon');
+}
+
 function rowBell(row) {
   ga.ui._scanHeroBells();
-  return row.bells[0];
+  return row.bells[0] ?? row.outside[0];
 }
 
 pending.clear();
