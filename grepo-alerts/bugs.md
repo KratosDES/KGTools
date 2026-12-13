@@ -1,18 +1,18 @@
 # Bugs y pendientes — grepo-alerts
 
-Última revisión: 2026-12-12 (estable 0.3.4, beta 0.3.4l).
+Última revisión: 2026-12-12 (estable 0.3.5, beta 0.3.5a).
 
 ## Pendientes
 
 - [ ] **Verificar en el juego.** Lo siguiente está corregido en el código y cubierto por pruebas, pero no se ha probado en el juego:
-  - Campana de héroes en el resumen del Consejo, nombre del héroe en la alerta y un solo registro entre paneles (0.3.4k), retrato del héroe en la alerta y campana del Consejo antes de la barra para que no quede tapada (0.3.4l). La llegada desde la vista de ciudad ya se vio en el juego (2026-12-12). Prueba: `test/hero-arrival-harness.js`.
-  - El panel sube al hacer clic en él y queda debajo al hacer clic en otra ventana del juego (0.3.4i). Prueba: `test/panel-focus-harness.js`.
   - Nombre «Conquista» para el colono (los de Ataque, Espionaje y el recurso «plata» ya se vieron en el juego).
 - [ ] **Retornos de tropas entre vistas.** La vista premium los llama `return_own_units` y la normal los ve como apoyo o ataque con `returning`, así que registrar el mismo retorno desde ambas vistas aún lo duplica.
 - [ ] **Filas sin icono reconocido.** Caen en el registro genérico con id aleatorio: se etiquetan «Transporte» y no se deduplican.
 
 ## Cerrados
 
+- [x] **Alarma de llegada de héroes** (0.3.4j a 0.3.4l): vista de ciudad y Consejo, nombre, retrato y un solo registro entre paneles. Verificada en el juego por el dueño (2026-12-12). Prueba: `test/hero-arrival-harness.js`.
+- [x] **El panel sube al hacer clic en él y queda debajo al hacer clic en otra ventana** (0.3.4i). Verificado en el juego por el dueño (2026-12-12). Prueba: `test/panel-focus-harness.js`.
 - [x] **Etiqueta «(retorno)» en transportes** (0.3.4h). Decisión del dueño: no debe existir, porque al cancelar un envío los recursos vuelven al instante. El transporte se rotula solo «Transporte: ciudad». Los retornos de tropas conservan su etiqueta. Prueba: `test/trade-row-harness.js`.
 
 - [x] **Hora exacta en la zona horaria del juego** (GA-003). Verificado por el dueño (2026-11-30): parece funcionar. Una captura muestra las horas «Llega» coherentes con las cuentas regresivas y con 2 horas de diferencia respecto al reloj del equipo.
