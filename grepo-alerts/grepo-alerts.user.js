@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GrepoAlerts (Beta) — Alertas para Grepolis
 // @namespace    grepo-alerts-beta
-// @version      0.3.4j
+// @version      0.3.4k
 // @description  Alertas de movimientos, construcciones y eventos personalizados. Sin automatización.
 // @author       KratosDES
 // @license      GPL-3.0-or-later
@@ -80,7 +80,7 @@
   // CONFIG
   // ════════════════════════════════════════════════════════════════
   GA.CHANNEL        = CHANNEL;
-  GA.VERSION        = '0.3.4j';
+  GA.VERSION        = '0.3.4k';
   GA.VERSION_LABEL  = GA.VERSION + (CHANNEL === 'beta' ? ' (Beta)' : '');   // lo que se muestra; el payload y @version llevan solo el número
   GA.STORAGE_PREFIX = 'grepo_alerts';
   GA.POLL_INTERVAL  = 500;    // ms — intervalo de polling para init
@@ -602,10 +602,14 @@
     },
 
     fromHeroTravel(progress) {
-      const heroId = [...progress.classList]
+      const overviewId = [...progress.classList]
         .map(name => name.match(/^pb_on_the_way_town_([\w-]+)$/)?.[1])
         .find(Boolean);
-      const townId = heroId ? null : GA.game.getCurrentTownId();
+      // Town view: the portrait next to the bar carries the hero id (e.g. "hero_icon hero25x25 aristotle").
+      const portrait = overviewId ? null : progress.closest?.('.hero_in_town')?.querySelector('.hero_icon');
+      const heroId = overviewId
+        ?? [...(portrait?.classList ?? [])].find(name => name !== 'hero_icon' && !/^hero\d+x\d+$/.test(name));
+      const townId = overviewId ? null : GA.game.getCurrentTownId();
       if (!heroId && townId == null) return null;
 
       const countdown = progress.querySelector(':scope > .caption > .curr');
@@ -613,9 +617,19 @@
       const tsMs = GA.utils.parseTimer(countdown);
       if (!Number.isFinite(tsMs) || tsMs <= Date.now()) return null;
 
-      // The town view identifies the destination, not the hero. Do not guess cross-view identity.
+      // Keying by hero lets two panels showing the same trip register it once.
       const heroTravel = heroId ? `hero_${heroId}` : `town_${townId}`;
-      return this._base(`hero_arrival_${heroTravel}_${tsMs}`, 'hero', tsMs, townId, { heroTravel });
+      const extra = { heroTravel };
+      if (heroId) {
+        // GameData.heroes holds the localized name; the id is the fallback.
+        // The Council card caption already reads "Aristóteles (07A-Qarkash)": hero and destination.
+        const card = overviewId ? progress.closest?.('.hero_slot') : null;
+        const name = card?.querySelector('.hero_caption')?.textContent.replace(/\s+/g, ' ').trim()
+          || GA.game._uw().GameData?.heroes?.[heroId]?.name
+          || heroId.charAt(0).toUpperCase() + heroId.slice(1);
+        extra.label = `${this._meta('hero').label}: ${name}`;
+      }
+      return this._base(`hero_arrival_${heroTravel}_${tsMs}`, 'hero', tsMs, townId, extra);
     },
 
     /**
@@ -2325,8 +2339,10 @@
       // Use the lab's movement-observer pattern (CLAUDE.md, LAB-FIRST), scoped to new hero widgets.
       const selector = `${this.HERO_TOWN_PROGRESS}, ${this.HERO_OVERVIEW_PROGRESS}`;
       new MutationObserver(mutations => {
+        // The Council inserts an empty bar and fills it later, so also watch changes inside hero widgets.
         const changed = mutations.some(m => [...m.addedNodes].some(node => node.nodeType === 1
-          && (node.matches(selector) || node.querySelector(selector))));
+          && (node.matches(selector) || node.querySelector(selector)
+            || m.target?.closest?.('.hero_slot, .hero_in_town'))));
         if (changed) this._scanHeroBells();
       }).observe(document.body, { childList: true, subtree: true });
     },

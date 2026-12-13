@@ -87,6 +87,47 @@ if (!process.argv.includes('--movement-only')) {
   assert.equal(ga.storage.getAlerts()[1].tsMs, time + 10302000);
 }
 
+if (!process.argv.includes('--movement-only')) {
+  // Owner-captured town markup: the portrait class (hero_icon hero25x25 aristotle) names the hero.
+  const portrait = id => ({ querySelector: sel => sel === '.hero_icon' ? { classList: ['hero_icon', 'hero25x25', id] } : null });
+  const inTown = rowFor(townSelector, ['pb_on_the_way_town', 'single-progressbar', 'assigning'], '02:43:06');
+  inTown.closest = sel => sel === '.hero_in_town' ? portrait('aristotle') : null;
+  const before = ga.storage.getAlerts().length;
+  click(rowBell(inTown));
+  const added = ga.storage.getAlerts()[before];
+  assert.equal(added.heroTravel, 'hero_aristotle', 'Town view identifies the arriving hero');
+  assert.equal(added.label, 'Llegada de héroe: Aristotle');
+
+  const sameHero = rowFor(overviewSelector, ['pb_on_the_way_town_aristotle', 'single-progressbar'], '02:43:05');
+  click(rowBell(sameHero));
+  assert.equal(ga.storage.getAlerts().length, before + 1, 'The same hero in two panels registers once');
+
+  window.GameData = { heroes: { atalanta: { name: 'Atalanta la Veloz' } } };
+  const named = rowFor(overviewSelector, ['pb_on_the_way_town_atalanta', 'single-progressbar'], '01:00:00');
+  click(rowBell(named));
+  assert.equal(ga.storage.getAlerts()[before + 1].label, 'Llegada de héroe: Atalanta la Veloz', 'Uses the game name when present');
+  console.log('PASS: hero identity, name and cross-view dedup');
+}
+
+if (!process.argv.includes('--movement-only')) {
+  // The game fills an existing progress bar after it is in the DOM: only its children show up as added.
+  const late = rowFor(overviewSelector, ['pb_on_the_way_town_deimos', 'single-progressbar'], '02:24:15');
+  const caption = { textContent: '\n    Deimos (07A-XXX)\n  ' };
+  late.closest = sel => sel.includes('.hero_slot') ? { querySelector: s => s === '.hero_caption' ? caption : null } : null;
+  const child = { nodeType: 1, matches: () => false, querySelector: () => null };
+  onMutation([{ target: late, addedNodes: [child] }]);
+  assert.equal(late.bells.length, 1, 'Council bar rendered after insertion still gets a bell');
+  const before = ga.storage.getAlerts().length;
+  click(late.bells[0]);
+  assert.equal(ga.storage.getAlerts()[before].label, 'Llegada de héroe: Deimos (07A-XXX)', 'Council names hero and destination');
+  console.log('PASS: Council late render and destination');
+}
+
+function rowBell(row) {
+  ga.ui._scanHeroBells();
+  return row.bells[0];
+}
+
 pending.clear();
 ga.tracker.track({ id: 'mov_test', type: 'support', tsMs: time + 12000, status: 'pending' });
 assert.equal([...pending.values()][0].wait, 9000, 'Movement still honors the default three-second lead');
