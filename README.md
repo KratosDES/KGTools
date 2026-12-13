@@ -6,7 +6,7 @@ Userscripts para Grepolis. Se instalan con [Tampermonkey](https://www.tampermonk
 
 | Herramienta | Qué hace | Estado |
 |---|---|---|
-| **[grepo-alerts](grepo-alerts/)** | Avisos de movimientos, construcciones, reclutamientos y temporizadores propios, con alarma sonora. | Publicada (canales estable y beta) |
+| **[grepo-alerts](grepo-alerts/)** | Avisos de movimientos, construcciones, reclutamientos y temporizadores propios, con alarma sonora; alarma de ataque entrante. | Publicada (canales estable y beta) |
 | **[grepo-alliance](grepo-alliance/)** | Seguimiento de miembros y participación de una alianza. | Prototipo, aún sin probar dentro del juego |
 
 ## Instalación de grepo-alerts

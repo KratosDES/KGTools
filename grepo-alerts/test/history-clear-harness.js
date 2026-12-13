@@ -49,6 +49,7 @@ function makeWorld(alerts) {
       tracker: { untrack: () => {} },
       utils: {
         esc: (s) => String(s),
+        alertIconHtml: (a) => String(a.icon),
         formatTime: () => '00:00:00',
         formatRelative: () => '1m',
       },
