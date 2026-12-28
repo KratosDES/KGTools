@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GrepoAlliance (Beta) — Gestión de alianzas para Grepolis
 // @namespace    grepo-alliance-beta
-// @version      0.1.1b
+// @version      0.1.2a
 // @description  Seguimiento de miembros y participación de una alianza. Sin automatización.
 // @author       KratosDES
 // @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%232b1d10%27%2F%3E%3Cpath%20d%3D%27M32%209L9%2024h46z%27%20fill%3D%27%23f0b429%27%2F%3E%3Crect%20x%3D%2714%27%20y%3D%2728%27%20width%3D%277%27%20height%3D%2718%27%20fill%3D%27%23f0b429%27%2F%3E%3Crect%20x%3D%2728.5%27%20y%3D%2728%27%20width%3D%277%27%20height%3D%2718%27%20fill%3D%27%23f0b429%27%2F%3E%3Crect%20x%3D%2743%27%20y%3D%2728%27%20width%3D%277%27%20height%3D%2718%27%20fill%3D%27%23f0b429%27%2F%3E%3Crect%20x%3D%279%27%20y%3D%2749%27%20width%3D%2746%27%20height%3D%276%27%20rx%3D%271.5%27%20fill%3D%27%23f0b429%27%2F%3E%3C%2Fsvg%3E
@@ -16,7 +16,7 @@
 // ==/UserScript==
 
 /**
- * GrepoAlliance v0.1.1b — participación en boletines por captura pasiva.
+ * GrepoAlliance v0.1.2a — participación en boletines por captura pasiva.
  *
  * No envía ninguna petición al juego ni simula clics. Solo lee el HTML de las vistas del módulo
  * de mensajes cuando el jugador las abre:
@@ -73,7 +73,7 @@
 
   const GAL = {};
   GAL.CHANNEL = CHANNEL;
-  GAL.VERSION = '0.1.1b';
+  GAL.VERSION = '0.1.2a';
   GAL.VERSION_LABEL = GAL.VERSION + (CHANNEL === 'beta' ? ' (Beta)' : '');   // lo que se muestra; @version lleva solo el número
 
   // ═══ MODULE: CORE ═══ (puro: sin DOM ni almacenamiento; lo ejercita test/core-harness.js)
