@@ -21,6 +21,7 @@
 
 ## Cerrados
 
+- [x] 0.1.1b: rechazo de Soporte (nivel medio), `/data/players.txt` y `alliances.txt` se pedían más de una vez por hora. Ahora hay un solo punto de descarga, máximo una vez por hora y por mundo, con caché que sobrevive a la recarga. Falta probarlo en el juego y reenviarlo a revisión.
 - [x] 0.1.1a: registro de tamaño fijo con paginación, asuntos sin partir, sin selección por defecto, y detalle que se abre hacia dentro de la ventana (no al costado) y se recoge al tocar la fila o la ✕. Reemplaza el detalle lateral de la 0.1.0q. Falta confirmarlo en el juego.
 - [x] 0.1.0q: el detalle del boletín sale como ventana a la derecha de la principal (con ✕), en vez de alargar la vista hacia abajo. Falta confirmarlo en el juego (que no tape el juego, que siga a la ventana al arrastrarla y que se cierre bien).
 - [x] 0.1.0p: registro de boletines tipo grilla; «Crear boletín» guarda los destinatarios y el botón 📄 del último boletín los copia una vez. Falta confirmarlo en el juego.
