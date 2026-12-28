@@ -46,4 +46,4 @@ Heredadas de Grepo-Smart (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`):
 
 ## Versión
 
-v0.1.1a
+v0.1.1b

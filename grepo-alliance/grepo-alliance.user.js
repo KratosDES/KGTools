@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GrepoAlliance (Beta) — Gestión de alianzas para Grepolis
 // @namespace    grepo-alliance-beta
-// @version      0.1.1a
+// @version      0.1.1b
 // @description  Seguimiento de miembros y participación de una alianza. Sin automatización.
 // @author       KratosDES
 // @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%232b1d10%27%2F%3E%3Cpath%20d%3D%27M32%209L9%2024h46z%27%20fill%3D%27%23f0b429%27%2F%3E%3Crect%20x%3D%2714%27%20y%3D%2728%27%20width%3D%277%27%20height%3D%2718%27%20fill%3D%27%23f0b429%27%2F%3E%3Crect%20x%3D%2728.5%27%20y%3D%2728%27%20width%3D%277%27%20height%3D%2718%27%20fill%3D%27%23f0b429%27%2F%3E%3Crect%20x%3D%2743%27%20y%3D%2728%27%20width%3D%277%27%20height%3D%2718%27%20fill%3D%27%23f0b429%27%2F%3E%3Crect%20x%3D%279%27%20y%3D%2749%27%20width%3D%2746%27%20height%3D%276%27%20rx%3D%271.5%27%20fill%3D%27%23f0b429%27%2F%3E%3C%2Fsvg%3E
@@ -16,7 +16,7 @@
 // ==/UserScript==
 
 /**
- * GrepoAlliance v0.1.1a — participación en boletines por captura pasiva.
+ * GrepoAlliance v0.1.1b — participación en boletines por captura pasiva.
  *
  * No envía ninguna petición al juego ni simula clics. Solo lee el HTML de las vistas del módulo
  * de mensajes cuando el jugador las abre:
@@ -73,7 +73,7 @@
 
   const GAL = {};
   GAL.CHANNEL = CHANNEL;
-  GAL.VERSION = '0.1.1a';
+  GAL.VERSION = '0.1.1b';
   GAL.VERSION_LABEL = GAL.VERSION + (CHANNEL === 'beta' ? ' (Beta)' : '');   // lo que se muestra; @version lleva solo el número
 
   // ═══ MODULE: CORE ═══ (puro: sin DOM ni almacenamiento; lo ejercita test/core-harness.js)
@@ -455,6 +455,71 @@
     },
   };
 
+  // ═══ MODULE: DUMPS ═══ (único punto que pide /data/players.txt y /data/alliances.txt)
+  // Las normas del juego permiten recopilar los datos del mundo como máximo una vez por hora. La hora de la última
+  // solicitud se guarda por mundo en localStorage (recargar la página no la borra) y la copia descargada se guarda
+  // con Cache API, así crear un boletín o añadir una alianza no vuelve a pedir nada dentro de esa hora.
+  GAL.dumps = {
+    MIN_INTERVAL: 3600000,
+    _memory: null,
+    _pending: null,
+
+    _key() { return 'grepo_alliance_lastreq_' + location.hostname.split('.')[0]; },
+    _url() { return location.origin + '/__grepo_alliance_dumps'; },
+
+    _read() {
+      if (this._memory) return Promise.resolve(this._memory);
+      return Promise.resolve()
+        .then(() => caches.open('grepo_alliance'))
+        .then((cache) => cache.match(this._url()))
+        .then((response) => (response ? response.json() : null))
+        .catch(() => null);
+    },
+
+    _write(data) {
+      this._memory = data;
+      return Promise.resolve()
+        .then(() => caches.open('grepo_alliance'))
+        .then((cache) => cache.put(this._url(), new Response(JSON.stringify(data))))
+        .catch(() => { /* sin Cache API o sin espacio: la copia dura lo que dure la página */ });
+    },
+
+    // Nunca se rechaza. Devuelve { data: {at, players, alliances} | null, downloaded, nextAt, error }.
+    // previousAt: hora de una descarga anterior que no quedó registrada (datos guardados por una versión previa).
+    get(previousAt) {
+      if (this._pending) return this._pending;
+      const done = (result) => { this._pending = null; return result; };
+      this._pending = this._read().then((cached) => this._request(cached, previousAt || 0)).then(done);
+      return this._pending;
+    },
+
+    _request(cached, previousAt) {
+      const now = Date.now();
+      const result = { data: cached, downloaded: false, nextAt: 0, error: '' };
+      let last = previousAt;
+      try {
+        last = Math.max(last, Number(localStorage.getItem(this._key())) || 0, cached ? cached.at : 0);
+        if (now - last < this.MIN_INTERVAL) return Object.assign(result, { nextAt: last + this.MIN_INTERVAL });
+        // Se anota antes de pedir: una descarga fallida o interrumpida también cuenta.
+        localStorage.setItem(this._key(), String(now));
+      } catch (e) {
+        return Object.assign(result, { error: 'no se pudo registrar la hora de la solicitud' });
+      }
+      result.nextAt = now + this.MIN_INTERVAL;
+      const base = location.origin + '/data/';
+      return Promise.all([fetch(base + 'players.txt'), fetch(base + 'alliances.txt')])
+        .then((rs) => {
+          if (!rs.every((r) => r.ok)) throw new Error('HTTP ' + rs.map((r) => r.status).join('/'));
+          return Promise.all(rs.map((r) => r.text()));
+        })
+        .then((texts) => {
+          const data = { at: now, players: texts[0], alliances: texts[1] };
+          return this._write(data).then(() => Object.assign(result, { data, downloaded: true }));
+        })
+        .catch((err) => Object.assign(result, { error: err.message }));
+    },
+  };
+
   // ═══ MODULE: CAPTURE ═══ (lee lo que el jugador ya tiene en pantalla; no pide nada al juego)
   GAL.capture = {
     _last: { recipients: '', threads: '' },
@@ -817,7 +882,7 @@
       const left = dir ? Object.keys(dir.members).filter((m) => dir.members[m].left).map((m) => this.esc(dir.members[m].name)) : [];
       return '<div class="gal_next"><b>Alianzas</b>'
         + '<div class="gal_bar"><input data-act="aid" placeholder="ID o nombre de la alianza"><button data-act="addalliance">Agregar</button>'
-        + '<button data-act="refresh" title="Descarga los datos públicos de Grepolis (players.txt y alliances.txt)">Actualizar</button></div>'
+        + '<button data-act="refresh" title="Actualiza con los datos públicos de Grepolis; se descargan como máximo una vez por hora">Actualizar</button></div>'
         + '<div class="gal_hint">' + alliances + '</div>'
         + '<div class="gal_hint">' + (dir ? 'Actualizado ' + new Date(dir.at).toLocaleString() + '. ' : 'Sin datos todavía. ')
         + 'Si alguien sale de la alianza, queda en el historial como «salió» y deja de recibir los boletines.</div>'
@@ -838,11 +903,11 @@
         if (!subject.trim()) { this._note = 'Escribe el asunto del boletín'; this.render(); return; }
         if (this._creating) return;
         this._creating = true;
-        // Antes de armar la lista se actualizan los miembros de las alianzas, para no dejar fuera a un recién
-        // llegado ni incluir a quien ya salió. Si la descarga falla, se usa la última lista guardada y se avisa.
+        // Antes de armar la lista se actualizan los miembros de las alianzas con los datos en caché, o con una
+        // descarga si tienen una hora o más. Si no se puede, se usa la última lista guardada y se avisa.
         this._note = 'Actualizando miembros…';
         this.render();
-        this._fetchDirectory(60000, 'Miembros al día').then((result) => {
+        this._fetchDirectory().then((result) => {
           this._creating = false;
           const key = GAL.core.createBulletin(GAL.state, subject, Date.now());
           if (!key) { this._note = 'Escribe el asunto del boletín'; this.render(); return; }
@@ -889,18 +954,17 @@
         const text = String(input.value).trim();
         if (!text) return;
         if (/^\d+$/.test(text)) { this._addAlliance(Number(text)); return; }
-        // Un nombre: se busca en alliances.txt y se usa su ID.
-        fetch(location.origin + '/data/alliances.txt')
-          .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
-          .then((txt) => {
-            const found = GAL.core.findAlliance(txt, text);
-            if (found.match) { this._addAlliance(found.match.id); return; }
-            this._note = found.matches.length
-              ? 'Varias coinciden: ' + found.matches.slice(0, 6).map((a) => a.name + ' (ID ' + a.id + ')').join(', ') + '. Escribe el nombre completo o el ID'
-              : 'No se encontró ninguna alianza llamada «' + text + '»';
-            this.render();
-          })
-          .catch((err) => { this._note = 'No se pudo consultar las alianzas (' + err.message + ')'; this.render(); });
+        // Un nombre: se busca en alliances.txt (en caché si tiene menos de una hora) y se usa su ID.
+        GAL.dumps.get(GAL.state.directory && GAL.state.directory.at).then((res) => {
+          if (!res.data) { this._note = this._noData(res); this.render(); return; }
+          const found = GAL.core.findAlliance(res.data.alliances, text);
+          if (found.match) { this._addAlliance(found.match.id); return; }
+          this._note = (found.matches.length
+            ? 'Varias coinciden: ' + found.matches.slice(0, 6).map((a) => a.name + ' (ID ' + a.id + ')').join(', ') + '. Escribe el nombre completo o el ID'
+            : 'No se encontró ninguna alianza llamada «' + text + '»')
+            + (res.downloaded ? '' : ' (datos en caché del ' + this._when(res.data.at) + ')');
+          this.render();
+        });
       }
       if (act === 'addenemy') {
         const input = this._panel.querySelector('input[data-act="enemy"]');
@@ -934,32 +998,38 @@
       this._refreshDirectory();
     },
 
-    // Descarga los volcados públicos del mundo (los mismos que usan los sitios de estadísticas). No son peticiones
-    // del juego ni llevan sesión; se pide como máximo una vez cada 10 minutos porque el servidor los renueva cada hora.
-    _refreshDirectory() {
-      this._fetchDirectory(600000, 'Los datos tienen menos de 10 minutos').then((text) => { this._note = text; this.render(); });
+    _when(at) { return new Date(at).toLocaleString(); },
+
+    // Aviso cuando no hay copia en caché y no se puede descargar todavía (o la descarga falló).
+    _noData(res) {
+      return (res.error ? 'No se pudieron descargar los datos (' + res.error + ')' : 'No hay datos en caché')
+        + (res.nextAt ? '. Próxima descarga posible: ' + this._when(res.nextAt) : '');
     },
 
-    // Devuelve una promesa con el texto del resultado; nunca se rechaza. Si los datos guardados tienen menos de
-    // maxAge milisegundos no vuelve a descargar y devuelve tooFresh.
-    _fetchDirectory(maxAge, tooFresh) {
+    // Aplica los datos públicos del mundo a las alianzas elegidas. La descarga la decide GAL.dumps (una por hora).
+    _refreshDirectory() {
+      this._fetchDirectory().then((text) => { this._note = text; this.render(); });
+    },
+
+    // Devuelve una promesa con el texto del resultado; nunca se rechaza.
+    _fetchDirectory() {
       const state = GAL.state;
       const ids = state.allianceIds.slice();
       if (!ids.length) return Promise.resolve('Agrega primero el ID de una alianza');
-      const sameIds = state.directory && state.directory.ids && state.directory.ids.slice().sort().join() === ids.slice().sort().join();
-      if (sameIds && Date.now() - state.directory.at < maxAge) return Promise.resolve(tooFresh);
-      const base = location.origin + '/data/';
-      return Promise.all([fetch(base + 'players.txt'), fetch(base + 'alliances.txt')])
-        .then((rs) => {
-          if (!rs.every((r) => r.ok)) throw new Error('HTTP ' + rs.map((r) => r.status).join('/'));
-          return Promise.all(rs.map((r) => r.text()));
-        })
-        .then((texts) => {
-          const count = GAL.core.applyDirectory(state, ids, texts[0], texts[1], Date.now());
-          GAL.storage.save(state);
-          return count + ' miembros cargados';
-        })
-        .catch((err) => 'No se pudieron descargar los datos de las alianzas (' + err.message + ')');
+      return GAL.dumps.get(state.directory && state.directory.at).then((res) => {
+        const dir = state.directory;
+        const sameIds = dir && dir.ids && dir.ids.slice().sort().join() === ids.slice().sort().join();
+        const saved = () => 'lista guardada del ' + this._when(dir.at) + '; se descarga como máximo una vez por hora';
+        if (!res.data) return this._noData(res) + (sameIds ? '. Se usa la ' + saved() : '');
+        if (sameIds && dir.at >= res.data.at && !res.downloaded) {
+          return (res.error ? 'Falló la descarga. ' : '') + 'Datos en caché: ' + saved();
+        }
+        const count = GAL.core.applyDirectory(state, ids, res.data.players, res.data.alliances, res.data.at);
+        GAL.storage.save(state);
+        if (res.downloaded) return count + ' miembros cargados';
+        return (res.error ? 'Falló la descarga. ' : '') + count + ' miembros, datos en caché del ' + this._when(res.data.at)
+          + '; se descargan como máximo una vez por hora';
+      });
     },
 
     // Copia al portapapeles. Si el navegador lo impide, muestra el texto para copiarlo a mano.
